@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blockwild — Survival</title>
+<style>
+:root{--glass:#101a25dd;--line:#ffffff26;--txt:#f3f7fb;--muted:#b7c7d7;--accent:#78e0ad}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87bce0;color:var(--txt);font:14px system-ui,Arial}
+canvas{display:block}button{font:inherit;color:inherit;border:1px solid var(--line);background:#233548;border-radius:10px;padding:9px 13px;cursor:pointer}button:hover{filter:brightness(1.18)}button.primary{background:linear-gradient(135deg,#75e1aa,#41b7a2);color:#09251d;border:0;font-weight:800}
+#hud{position:fixed;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:13px;padding:9px 12px;box-shadow:0 5px 22px #10203044;backdrop-filter:blur(8px)}
+#vitals{min-width:165px}#health,#food{letter-spacing:2px;font-size:17px}#worldinfo{text-align:right}
+#hotbar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:6px;background:#101a25cc;border:1px solid var(--line);border-radius:13px}
+.slot{width:55px;height:55px;border:1px solid #ffffff30;border-radius:8px;background:#26394cdd;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;font-size:11px;gap:2px}
+.slot.active{outline:3px solid #f5d66b;background:#40556a}.blockicon{font-size:23px;line-height:24px}.count{position:absolute;right:5px;bottom:2px;font-weight:800;text-shadow:1px 1px #000}
+#crosshair{position:fixed;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 1px 3px #000}#crosshair:before{width:2px;height:16px;left:7px}#crosshair:after{height:2px;width:16px;top:7px}
+#help{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:#101a25bb;padding:7px 12px;border-radius:9px;color:#e2edf7;font-size:12px;white-space:nowrap;pointer-events:none}
+#actions{position:fixed;top:78px;right:12px;display:flex;flex-direction:column;gap:7px}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#10203399,#07121ddd);padding:16px}
+.card{width:min(520px,94vw);max-height:92vh;overflow:auto;background:#152536f5;border:1px solid #ffffff2b;border-radius:22px;padding:25px;box-shadow:0 20px 80px #0009}
+h1{font-size:clamp(32px,7vw,52px);line-height:1;margin:0 0 8px;letter-spacing:-2px}h2{margin:0 0 12px}p{color:var(--muted);line-height:1.5}.eyebrow{color:var(--accent);font-weight:800;letter-spacing:2px;font-size:11px}
+.menurow{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.menurow button{flex:1}
+.small{font-size:12px;color:#9eb2c8}.hidden{display:none!important}
+#inventory{position:fixed;inset:0;display:none;place-items:center;background:#08111dcc;padding:14px}
+.invcard{width:min(600px,96vw);background:#17293b;border:1px solid var(--line);border-radius:18px;padding:20px}
+#invgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:14px 0}
+.invslot{min-height:58px;background:#253b50;border:1px solid #ffffff24;border-radius:9px;padding:6px;text-align:center}
+#craftlist{display:flex;gap:7px;flex-wrap:wrap}
+#toast{position:fixed;top:22%;left:50%;transform:translateX(-50%);background:#101a25eF;padding:9px 15px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#mobile{display:none;position:fixed;left:12px;bottom:105px;grid-template-columns:repeat(3,43px);gap:4px}
+#mobile button{padding:0;height:40px;background:#172b40cc}
+#touchact{display:none;position:fixed;right:14px;bottom:105px;gap:7px;flex-direction:column}
+@media(max-width:650px){#mobile,#touchact{display:grid}#touchact{display:flex}#help{display:none}.slot{width:40px;height:48px}.blockicon{font-size:19px}#hotbar{gap:3px;bottom:8px}.slot .slotname{display:none}#worldinfo{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="vitals" class="panel"><div>❤ <span id="health">♥♥♥♥♥♥♥♥♥♥</span></div><div>🍎 <span id="food">●●●●●●●●●●</span></div><div class="small">Survival status</div></div>
+ <div id="worldinfo" class="panel"><b>BLOCKWILD</b><div id="modeLabel">Solo survival</div><div class="small" id="coords">X 0 · Z 0</div></div>
+</div>
+<div id="actions"><button id="invbtn">🎒 Inventory (E)</button><button id="savebtn">💾 Save</button><button id="menubtn">☰ Menu</button></div>
+<div id="crosshair"></div><div id="help">WASD move · Mouse look · Left click mine · Right click place · E inventory · 1–5 select · Space jump</div>
+<div id="hotbar"></div>
+<div id="mobile">
+ <button data-move="forward">▲</button><button data-move="jump">⤒</button><button data-move="back">▼</button>
+ <button data-move="left">◀</button><button data-move="sprint">●</button><button data-move="right">▶</button>
+</div>
+<div id="touchact"><button id="mineTouch">⛏ Mine</button><button id="placeTouch">▣ Place</button></div>
+<div id="toast"></div>
+<div id="inventory"><div class="invcard"><h2>🎒 Inventory & Crafting</h2><p class="small">Collect blocks, choose a hotbar slot, and craft useful materials.</p><div id="invgrid"></div><h3>Crafting</h3><div id="craftlist"></div><div class="menurow"><button id="closeinv" class="primary">Close</button></div></div></div>
+<div id="overlay"><div class="card">
+ <div class="eyebrow">VOXEL SURVIVAL ADVENTURE</div><h1>BLOCKWILD</h1>
+ <p>Explore a bright block-built wilderness, gather resources, craft tools and build your own shelter. Your world is saved in this browser.</p>
+ <div class="menurow"><button class="primary" id="solo">Start solo world</button><button id="coop">Co-op practice</button></div>
+ <p class="small">Co-op practice adds roaming computer explorers. Real online multiplayer needs a hosted game server; this browser-only build does not connect different players yet.</p>
+ <div class="menurow"><button id="resume">Resume saved world</button><button id="reset">New world</button></div>
+ <p class="small">Controls: WASD / arrows, mouse to look, left click to mine, right click to place, E for inventory. Click the game to capture your mouse.</p>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ed);scene.fog=new THREE.Fog(0x91c9ed,22,62);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2,5);
+const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f1ff,0x53613d,2.0));const sun=new THREE.DirectionalLight(0xfff2d2,2.2);sun.position.set(-12,22,8);sun.castShadow=true;scene.add(sun);
+const mats={
+ grass:new THREE.MeshLambertMaterial({color:0x62a94b}),dirt:new THREE.MeshLambertMaterial({color:0x8b5b3b}),stone:new THREE.MeshLambertMaterial({color:0x858b91}),
+ wood:new THREE.MeshLambertMaterial({color:0x9a693d}),leaves:new THREE.MeshLambertMaterial({color:0x367e42}),sand:new THREE.MeshLambertMaterial({color:0xd8c17c}),
+ plank:new THREE.MeshLambertMaterial({color:0xb9824d}),brick:new THREE.MeshLambertMaterial({color:0x9c5545}),glass:new THREE.MeshLambertMaterial({color:0x8ddde5,transparent:true,opacity:.45})
+};
+const names={grass:'Grass',dirt:'Dirt',stone:'Stone',wood:'Log',leaves:'Leaves',sand:'Sand',plank:'Planks',brick:'Brick',glass:'Glass'};
+const icons={grass:'🟩',dirt:'🟫',stone:'⬜',wood:'🪵',leaves:'🌿',sand:'🟨',plank:'🟤',brick:'🧱',glass:'🔹'};
+const cube=new THREE.BoxGeometry(1,1,1),blocks=new Map(),blockMeshes=[],worldSize=28;
+const key=(x,y,z)=>`${x},${y},${z}`;
+function put(x,y,z,type){let k=key(x,y,z);if(blocks.has(k))return false;let mesh=new THREE.Mesh(cube,mats[type]||mats.dirt);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData={x,y,z,type};scene.add(mesh);blocks.set(k,mesh);blockMeshes.push(mesh);return true}
+function remove(mesh){if(!mesh)return;scene.remove(mesh);blocks.delete(key(mesh.userData.x,mesh.userData.y,mesh.userData.z));let i=blockMeshes.indexOf(mesh);if(i>=0)blockMeshes.splice(i,1)}
+function terrain(){blocks.clear();for(let i=blockMeshes.length-1;i>=0;i--)scene.remove(blockMeshes[i]);blockMeshes.length=0;
+ for(let x=-worldSize/2;x<worldSize/2;x++)for(let z=-worldSize/2;z<worldSize/2;z++){let h=Math.floor(1+Math.sin(x*.32)*.7+Math.cos(z*.28)*.55);for(let y=0;y<=h;y++)put(x,y,z,y===h?'grass':y>h-2?'dirt':'stone');
+ if(Math.random()<.035&&Math.abs(x)>2&&Math.abs(z)>2){let top=h+1;for(let y=0;y<3;y++)put(x,top+y,z,'wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===4?1:0)<5&&Math.random()>.12)put(x+dx,top+dy,z+dz,'leaves')}
+ }
+ for(let x=-worldSize/2;x<worldSize/2;x++)for(let z=-worldSize/2;z<worldSize/2;z++)if(Math.random()<.018)put(x,5,z,'sand');
+}
+const player={pos:new THREE.Vector3(0,3,0),vel:new THREE.Vector3(),yaw:0,pitch:0,onGround:false,health:10,food:10};
+let inventory={grass:12,dirt:8,stone:4,wood:3,leaves:0,sand:0,plank:0,brick:0,glass:0},selected='grass',gameMode='solo',bots=[],locked=false,day=0;
+const keys={},raycaster=new THREE.Raycaster();let target=null,saveTimer=0;
+function makeBot(i){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(.65,1,.4),new THREE.MeshLambertMaterial({color:[0xe58a67,0x8d9cf4,0xe4c85f][i%3]}));body.position.y=.7;g.add(body);let head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),new THREE.MeshLambertMaterial({color:0xe5b58d}));head.position.y=1.45;g.add(head);g.position.set((Math.random()-.5)*18,2,(Math.random()-.5)*18);scene.add(g);return {g,dir:Math.random()*6.28,t:0}}
+function start(mode='solo',fresh=true){gameMode=mode;if(fresh){terrain();player.pos.set(0,4,0);player.health=10;player.food=10;inventory={grass:12,dirt:8,stone:4,wood:3,leaves:0,sand:0,plank:0,brick:0,glass:0};}
+ bots.forEach(b=>scene.remove(b.g));bots=[];if(mode==='coop')for(let i=0;i<4;i++)bots.push(makeBot(i));
+ $('modeLabel').textContent=mode==='coop'?'Co-op practice · bots':'Solo survival';$('overlay').classList.add('hidden');buildHotbar();updateVitals();toast(mode==='coop'?'Practice explorers joined your world':'Welcome! Gather resources and build.');}
+function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,1800)}
+function updateVitals(){$('health').textContent='♥'.repeat(Math.max(0,player.health))+'♡'.repeat(10-Math.max(0,player.health));$('food').textContent='●'.repeat(Math.max(0,player.food))+'○'.repeat(10-Math.max(0,player.food))}
+function buildHotbar(){let h=$('hotbar');h.innerHTML='';['grass','dirt','stone','wood','plank'].forEach((type,i)=>{let s=document.createElement('div');s.className='slot'+(selected===type?' active':'');s.innerHTML=`<span class="blockicon">${icons[type]}</span><span class="slotname">${names[type]}</span><b class="count">${inventory[type]||0}</b>`;s.onclick=()=>{selected=type;buildHotbar()};h.append(s)})}
+function openInventory(){ $('inventory').style.display='grid';renderInventory();document.exitPointerLock?.()}
+function renderInventory(){let grid=$('invgrid');grid.innerHTML='';Object.keys(names).forEach(type=>{let d=document.createElement('div');d.className='invslot';d.innerHTML=`<div style="font-size:23px">${icons[type]}</div><b>${names[type]}</b><div>${inventory[type]||0}</div>`;d.onclick=()=>{selected=type;buildHotbar();toast(names[type]+' selected')};grid.append(d)});
+let recipes=[['plank','wood',1,4,'Craft 4 planks'],['brick','stone',2,1,'Craft 1 brick'],['glass','sand',2,1,'Craft 1 glass']];let c=$('craftlist');c.innerHTML='';recipes.forEach(([out,input,cost,gain,label])=>{let b=document.createElement('button');b.textContent=label+` (${cost} ${names[input]})`;b.disabled=(inventory[input]||0)<cost;b.onclick=()=>{inventory[input]-=cost;inventory[out]+=gain;renderInventory();buildHotbar();toast('Crafted '+label)};c.append(b)})}
+function save(){let data={player:{x:player.pos.x,y:player.pos.y,z:player.pos.z,health:player.health,food:player.food},inventory,blocks:[...blocks.values()].map(m=>m.userData),mode:gameMode};localStorage.setItem('blockwild-save',JSON.stringify(data));toast('World saved in this browser')}
+function load(){let raw=localStorage.getItem('blockwild-save');if(!raw){toast('No saved world yet');return false}try{let d=JSON.parse(raw);terrain();for(const m of [...blocks.values()])remove(m);d.blocks.forEach(b=>put(b.x,b.y,b.z,b.type));Object.assign(player.pos,d.player);player.health=d.player.health;player.food=d.player.food;inventory=d.inventory;start(d.mode,false);updateVitals();buildHotbar();toast('Saved world loaded');return true}catch(e){toast('Could not load save');return false}}
+$('solo').onclick=()=>start('solo',true);$('coop').onclick=()=>start('coop',true);$('resume').onclick=()=>{if(!load())start('solo',true)};$('reset').onclick=()=>start('solo',true);
+$('invbtn').onclick=openInventory;$('closeinv').onclick=()=>{$('inventory').style.display='none'};$('savebtn').onclick=save;$('menubtn').onclick=()=>{$('overlay').classList.remove('hidden');document.exitPointerLock?.()};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyE'){$('inventory').style.display==='grid'?$('inventory').style.display='none':openInventory()}if(/^Digit[1-5]$/.test(e.code)){selected=['grass','dirt','stone','wood','plank'][+e.code.slice(5)-1];buildHotbar()}});
+addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(!$('overlay').classList.contains('hidden')||$('inventory').style.display==='grid')return;renderer.domElement.requestPointerLock?.()});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(!locked)return;player.yaw-=e.movementX*.0022;player.pitch-=e.movementY*.0022;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch))});
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+function cast(){camera.position.copy(player.pos).y+=.55;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;raycaster.setFromCamera(new THREE.Vector2(0,0),camera);let hits=raycaster.intersectObjects(blockMeshes,false);target=hits.length&&hits[0].distance<6?hits[0]:null}
+function mine(){if(!target){toast('Look at a block first');return}let m=target.object,type=m.userData.type;remove(m);inventory[type]=(inventory[type]||0)+1;buildHotbar();cast()}
+function place(){if(!target){toast('Look at a block first');return}if((inventory[selected]||0)<1){toast('You do not have that block');return}let m=target.object,n=target.face.normal.clone().transformDirection(m.matrixWorld),x=Math.round(m.position.x+n.x),y=Math.round(m.position.y+n.y),z=Math.round(m.position.z+n.z);if(Math.abs(x-player.pos.x)<1&&Math.abs(z-player.pos.z)<1&&Math.abs(y-(player.pos.y-.8))<2){toast('Too close to place there');return}if(put(x,y,z,selected)){inventory[selected]--;buildHotbar()}cast()}
+addEventListener('mousedown',e=>{if(!locked)return;if(e.button===0)mine();if(e.button===2)place()});
+$('mineTouch').onclick=mine;$('placeTouch').onclick=place;
+document.querySelectorAll('[data-move]').forEach(b=>{let k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();keys['Touch'+k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys['Touch'+k]=false))});
+function update(dt){if($('overlay').classList.contains('hidden')&&$('inventory').style.display!=='grid'){
+ let f=(keys.KeyW||keys.ArrowUp||keys.Touchforward?1:0)-(keys.KeyS||keys.ArrowDown||keys.Touchback?1:0),s=(keys.KeyD||keys.ArrowRight||keys.Touchright?1:0)-(keys.KeyA||keys.ArrowLeft||keys.Touchleft?1:0);
+ let forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));let move=forward.multiplyScalar(f).add(right.multiplyScalar(s));if(move.lengthSq()>0)move.normalize().multiplyScalar((keys.ShiftLeft||keys.Touchsprint?7:4.5)*dt);
+ player.vel.x=move.x;player.vel.z=move.z;player.vel.y-=18*dt;let next=player.pos.clone().add(player.vel.clone().multiplyScalar(dt));if((keys.Space||keys.Touchjump)&&player.onGround){player.vel.y=7;player.onGround=false}
+ // basic terrain collision
+ let ground=-30;for(let x=Math.floor(next.x-.25);x<=Math.floor(next.x+.25);x++)for(let z=Math.floor(next.z-.25);z<=Math.floor(next.z+.25);z++)for(let y=Math.floor(next.y-1.7);y<=Math.floor(next.y-.6);y++)if(blocks.has(key(x,y,z)))ground=Math.max(ground,y+1.9);
+ if(next.y<ground){next.y=ground;player.vel.y=0;player.onGround=true}else player.onGround=false;
+ player.pos.copy(next);player.pos.x=Math.max(-worldSize/2+.5,Math.min(worldSize/2-.5,player.pos.x));player.pos.z=Math.max(-worldSize/2+.5,Math.min(worldSize/2-.5,player.pos.z));
+ cast();$('coords').textContent=`X ${player.pos.x.toFixed(1)} · Z ${player.pos.z.toFixed(1)}`;
+ for(const b of bots){b.t-=dt;if(b.t<=0){b.t=2+Math.random()*3;b.dir=Math.random()*6.28}b.g.position.x+=Math.sin(b.dir)*dt*1.2;b.g.position.z+=Math.cos(b.dir)*dt*1.2;b.g.position.y=2+Math.sin(performance.now()*.002+b.dir)*.04;b.g.rotation.y=b.dir}
+ day+=dt*.025;sun.position.set(Math.sin(day)*20,18,Math.cos(day)*15);sun.intensity=1.1+Math.sin(day)*.35;
+ saveTimer+=dt;if(saveTimer>45){saveTimer=0;localStorage.setItem('blockwild-autosave',localStorage.getItem('blockwild-save')||'')}
+ }}
+let prev=performance.now();function frame(now){let dt=Math.min(.04,(now-prev)/1000);prev=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+terrain();player.pos.set(0,4,0);buildHotbar();
+</script>
+</body></html>
